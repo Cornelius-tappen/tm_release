@@ -56,6 +56,8 @@ const pinBtn = document.getElementById("pin-btn") as HTMLButtonElement;
 const hideBtn = document.getElementById("hide-btn") as HTMLButtonElement;
 
 const settingsPanelEl = document.getElementById("settings-panel") as HTMLElement;
+const settingsBackBtn = document.getElementById("settings-back-btn") as HTMLButtonElement;
+const settingsMaximizeBtn = document.getElementById("settings-maximize-btn") as HTMLButtonElement;
 const settingsCloseBtn = document.getElementById("settings-close-btn") as HTMLButtonElement;
 const visCpuEl = document.getElementById("vis-cpu") as HTMLInputElement;
 const visTempEl = document.getElementById("vis-temp") as HTMLInputElement;
@@ -67,7 +69,7 @@ const speedBtns = document.querySelectorAll<HTMLButtonElement>("[data-speed]");
 const presetBtns = document.querySelectorAll<HTMLButtonElement>("[data-preset]");
 
 const WIDGET_SIZE = new LogicalSize(256, 116);
-const SETTINGS_SIZE = new LogicalSize(320, 460);
+const SETTINGS_SIZE = new LogicalSize(420, 560);
 
 let tick = 0;
 let settings: AppSettings = loadSettings();
@@ -293,14 +295,37 @@ function renderSettingsUI(): void {
   }
 }
 
+async function syncMaximizeButton(): Promise<void> {
+  try {
+    const maximized = await getCurrentWindow().isMaximized();
+    settingsMaximizeBtn.textContent = maximized ? "❐" : "□";
+    settingsMaximizeBtn.title = maximized ? "元のサイズに戻す" : "ウィンドウを最大化";
+  } catch {
+    // Ignore in browser preview.
+  }
+}
+
 async function openSettings(): Promise<void> {
   renderSettingsUI();
   widgetEl.classList.add("hidden");
   settingsPanelEl.classList.remove("hidden");
   try {
-    await getCurrentWindow().setSize(SETTINGS_SIZE);
+    const win = getCurrentWindow();
+    await win.setResizable(true);
+    await win.setSize(SETTINGS_SIZE);
+    await syncMaximizeButton();
   } catch {
     // Ignore window resize errors in browser preview.
+  }
+}
+
+async function toggleMaximizeSettings(): Promise<void> {
+  try {
+    const win = getCurrentWindow();
+    await win.toggleMaximize();
+    await syncMaximizeButton();
+  } catch {
+    // Ignore in browser preview.
   }
 }
 
@@ -308,7 +333,13 @@ async function closeSettings(): Promise<void> {
   settingsPanelEl.classList.add("hidden");
   widgetEl.classList.remove("hidden");
   try {
-    await getCurrentWindow().setSize(WIDGET_SIZE);
+    const win = getCurrentWindow();
+    if (await win.isMaximized()) {
+      await win.unmaximize();
+    }
+    await win.setResizable(false);
+    await win.setSize(WIDGET_SIZE);
+    settingsMaximizeBtn.textContent = "□";
   } catch {
     // Ignore window resize errors in browser preview.
   }
@@ -316,7 +347,15 @@ async function closeSettings(): Promise<void> {
 
 async function init(): Promise<void> {
   settingsBtn.addEventListener("click", () => void openSettings());
+  settingsBackBtn.addEventListener("click", () => void closeSettings());
   settingsCloseBtn.addEventListener("click", () => void closeSettings());
+  settingsMaximizeBtn.addEventListener("click", () => void toggleMaximizeSettings());
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !settingsPanelEl.classList.contains("hidden")) {
+      void closeSettings();
+    }
+  });
 
   for (const btn of speedBtns) {
     btn.addEventListener("click", () => {

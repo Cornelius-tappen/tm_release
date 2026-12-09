@@ -79,16 +79,38 @@
 
     <section id="settings-panel" class="settings-panel hidden" aria-label="設定画面">
       <header class="settings-header" data-tauri-drag-region>
-        <h2 class="settings-title" data-tauri-drag-region>⚙ 設定</h2>
-        <button
-          id="settings-close-btn"
-          class="icon-btn"
-          type="button"
-          title="設定を閉じてウィジェットに戻る"
-          aria-label="設定を閉じる"
-        >
-          ✕
-        </button>
+        <div class="settings-header-left" data-tauri-drag-region>
+          <button
+            id="settings-back-btn"
+            class="back-btn"
+            type="button"
+            title="ウィジェットに戻る"
+            aria-label="ウィジェットに戻る"
+          >
+            ← 戻る
+          </button>
+          <h2 class="settings-title" data-tauri-drag-region>⚙ 設定</h2>
+        </div>
+        <div class="settings-header-actions">
+          <button
+            id="settings-maximize-btn"
+            class="icon-btn settings-icon-btn"
+            type="button"
+            title="ウィンドウを最大化 / 元に戻す"
+            aria-label="ウィンドウを最大化 / 元に戻す"
+          >
+            □
+          </button>
+          <button
+            id="settings-close-btn"
+            class="icon-btn settings-icon-btn"
+            type="button"
+            title="設定を閉じてウィジェットに戻る"
+            aria-label="設定を閉じる"
+          >
+            ✕
+          </button>
+        </div>
       </header>
 
       <div class="settings-content">
