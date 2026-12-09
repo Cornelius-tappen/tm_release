@@ -684,3 +684,35 @@ body {
   font-variant-numeric: tabular-nums;
   color: #1e293b;
 }
+
+.widget.is-single-metric .widget-body {
+  flex: 1;
+  margin: 4px 0;
+}
+
+.widget.is-single-metric .cpu-percent {
+  font-size: 20px;
+}
+
+.widget.is-single-metric .kaomoji {
+  font-size: 20px;
+}
+
+.widget.is-single-metric .custom-illustration {
+  width: 38px;
+  height: 38px;
+}
+
+.widget.is-no-metrics .widget-body {
+  flex: 1;
+  justify-content: center;
+}
+
+.widget.is-no-metrics .kaomoji {
+  font-size: 22px;
+}
+
+.widget.is-no-metrics .custom-illustration {
+  width: 42px;
+  height: 42px;
+}

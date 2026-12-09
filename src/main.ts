@@ -53,6 +53,7 @@ const subValue0El = document.getElementById("sub-value-0") as HTMLElement;
 const subBtn1 = document.getElementById("sub-btn-1") as HTMLButtonElement;
 const subLabel1El = document.getElementById("sub-label-1") as HTMLElement;
 const subValue1El = document.getElementById("sub-value-1") as HTMLElement;
+const subStatsEl = document.querySelector(".sub-stats") as HTMLElement;
 const settingsBtn = document.getElementById("settings-btn") as HTMLButtonElement;
 const pinBtn = document.getElementById("pin-btn") as HTMLButtonElement;
 const hideBtn = document.getElementById("hide-btn") as HTMLButtonElement;
@@ -78,6 +79,7 @@ const SETTINGS_SIZE = new LogicalSize(420, 560);
 let tick = 0;
 let settings: AppSettings = loadSettings();
 let currentTarget: MetricTarget = loadSavedTarget();
+let wasAlwaysOnTopBeforeSettings = false;
 let latestMetrics: SystemMetrics = {
   cpuUsage: 0,
   cpuTemp: null,
@@ -127,10 +129,47 @@ function applyOpacitySetting(): void {
 
 function applyVisibilitySettings(layout: ReturnType<typeof buildMetricLayout>): void {
   const { visibility } = settings;
-  primaryBtn.classList.toggle("hidden", !visibility[layout.primary.target]);
-  subBtn0.classList.toggle("hidden", !visibility[layout.secondary[0].target]);
-  subBtn1.classList.toggle("hidden", !visibility[layout.secondary[1].target]);
+  const allSlots = [layout.primary, layout.secondary[0], layout.secondary[1]];
+  const visibleSlots = allSlots.filter((slot) => visibility[slot.target]);
+
   meterTrackEl.classList.toggle("hidden", !visibility.meter);
+  widgetEl.classList.toggle("is-single-metric", visibleSlots.length === 1);
+  widgetEl.classList.toggle("is-no-metrics", visibleSlots.length === 0);
+
+  if (visibleSlots.length === 0) {
+    primaryBtn.classList.add("hidden");
+    subStatsEl.classList.add("hidden");
+    return;
+  }
+
+  const mainSlot = visibleSlots[0];
+  primaryBtn.classList.remove("hidden");
+  primaryLabelEl.textContent = mainSlot.label;
+  primaryValueEl.textContent = mainSlot.value;
+  primaryBtn.title = `${mainSlot.title}（クリックで切り替え）`;
+
+  if (visibleSlots.length === 1) {
+    subStatsEl.classList.add("hidden");
+    return;
+  }
+
+  subStatsEl.classList.remove("hidden");
+  const sub0 = visibleSlots[1];
+  secondaryTargets = [sub0.target, visibleSlots[2]?.target ?? sub0.target];
+  subBtn0.classList.remove("hidden");
+  subLabel0El.textContent = sub0.label;
+  subValue0El.textContent = sub0.value;
+  subBtn0.title = sub0.title;
+
+  if (visibleSlots.length === 2) {
+    subBtn1.classList.add("hidden");
+  } else {
+    const sub1 = visibleSlots[2];
+    subBtn1.classList.remove("hidden");
+    subLabel1El.textContent = sub1.label;
+    subValue1El.textContent = sub1.value;
+    subBtn1.title = sub1.title;
+  }
 }
 
 function renderMetrics(metrics: SystemMetrics): void {
@@ -346,6 +385,11 @@ async function openSettings(): Promise<void> {
   settingsPanelEl.classList.remove("hidden");
   try {
     const win = getCurrentWindow();
+    wasAlwaysOnTopBeforeSettings = pinBtn.classList.contains("is-active");
+    if (wasAlwaysOnTopBeforeSettings) {
+      await win.setAlwaysOnTop(false);
+    }
+    await win.setSkipTaskbar(false);
     await win.setResizable(true);
     await win.setSize(SETTINGS_SIZE);
     await syncMaximizeButton();
@@ -373,7 +417,11 @@ async function closeSettings(): Promise<void> {
       await win.unmaximize();
     }
     await win.setResizable(false);
+    await win.setSkipTaskbar(true);
     await win.setSize(WIDGET_SIZE);
+    if (wasAlwaysOnTopBeforeSettings) {
+      await win.setAlwaysOnTop(true);
+    }
     settingsMaximizeBtn.textContent = "□";
   } catch {
     // Ignore window resize errors in browser preview.
