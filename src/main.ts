@@ -70,9 +70,7 @@ const visTempEl = document.getElementById("vis-temp") as HTMLInputElement;
 const visMemoryEl = document.getElementById("vis-memory") as HTMLInputElement;
 const visMeterEl = document.getElementById("vis-meter") as HTMLInputElement;
 const customImagesEditorEl = document.getElementById("custom-images-editor") as HTMLElement;
-const globalSpeedSectionEl = document.getElementById("global-speed-section") as HTMLElement;
 const stageSlotsEl = document.getElementById("stage-slots") as HTMLElement;
-const speedBtns = document.querySelectorAll<HTMLButtonElement>("[data-speed]");
 const presetBtns = document.querySelectorAll<HTMLButtonElement>("[data-preset]");
 
 const WIDGET_SIZE = new LogicalSize(256, 116);
@@ -182,7 +180,7 @@ function renderMetrics(metrics: SystemMetrics): void {
   const activeSpeed =
     settings.presetMode === "custom"
       ? settings.customSpeeds[baseState.mood]
-      : settings.transitionSpeed;
+      : "normal";
   const currentTick = effectiveTickForSpeed(activeSpeed);
   const state = resolveKaomojiForMetrics(metrics, activeTarget, currentTick);
   const layout = buildMetricLayout(metrics, activeTarget);
@@ -385,9 +383,6 @@ function renderStageSlots(): void {
 }
 
 function renderSettingsUI(): void {
-  for (const btn of speedBtns) {
-    btn.classList.toggle("is-active", btn.dataset.speed === settings.transitionSpeed);
-  }
   for (const btn of presetBtns) {
     btn.classList.toggle("is-active", btn.dataset.preset === settings.presetMode);
   }
@@ -400,7 +395,6 @@ function renderSettingsUI(): void {
   visMemoryEl.checked = settings.visibility.memory;
   visMeterEl.checked = settings.visibility.meter;
 
-  globalSpeedSectionEl.classList.toggle("hidden", settings.presetMode === "custom");
   customImagesEditorEl.classList.toggle("hidden", settings.presetMode !== "custom");
   if (settings.presetMode === "custom") {
     renderStageSlots();
@@ -477,17 +471,6 @@ async function init(): Promise<void> {
       void closeSettings();
     }
   });
-
-  for (const btn of speedBtns) {
-    btn.addEventListener("click", () => {
-      const speed = btn.dataset.speed as TransitionSpeed | undefined;
-      if (speed) {
-        updateAndSaveSettings((s) => {
-          s.transitionSpeed = speed;
-        });
-      }
-    });
-  }
 
   for (const btn of presetBtns) {
     btn.addEventListener("click", () => {
