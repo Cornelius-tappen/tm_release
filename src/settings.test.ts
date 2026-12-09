@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  clampImageSize,
   clampOpacity,
+  computeWidgetSize,
   createDefaultSettings,
   loadSettings,
   resolveActiveTarget,
@@ -35,6 +37,7 @@ describe("settings storage", () => {
     const settings = createDefaultSettings();
     settings.transitionSpeed = "fast";
     settings.opacity = 45;
+    settings.customImageSize = 64;
     settings.visibility.temp = false;
     settings.presetMode = "custom";
     settings.customImages.chill = ["data:image/png;base64,AAA", "data:image/png;base64,AAB"];
@@ -106,5 +109,29 @@ describe("resolveActiveTarget", () => {
     expect(
       resolveActiveTarget("cpu", { cpu: false, temp: false, memory: true, meter: true }),
     ).toBe("memory");
+  });
+});
+
+describe("clampImageSize and computeWidgetSize", () => {
+  it("clamps image size into [24, 128] and falls back to 32", () => {
+    expect(clampImageSize(10)).toBe(24);
+    expect(clampImageSize(200)).toBe(128);
+    expect(clampImageSize(64.4)).toBe(64);
+    expect(clampImageSize(undefined)).toBe(32);
+  });
+
+  it("expands widget window dimensions when custom image size exceeds 32px", () => {
+    expect(computeWidgetSize({ presetMode: "kaomoji", customImageSize: 96 })).toEqual({
+      width: 256,
+      height: 116,
+    });
+    expect(computeWidgetSize({ presetMode: "custom", customImageSize: 32 })).toEqual({
+      width: 256,
+      height: 116,
+    });
+    expect(computeWidgetSize({ presetMode: "custom", customImageSize: 64 })).toEqual({
+      width: 288,
+      height: 148,
+    });
   });
 });

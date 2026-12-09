@@ -161,6 +161,20 @@
           </div>
 
           <div id="custom-images-editor" class="custom-images-editor hidden">
+            <div class="slider-row" style="margin-bottom: 8px;">
+              <span class="stage-speed-label">画像の大きさ</span>
+              <input
+                type="range"
+                id="image-size-slider"
+                class="opacity-slider"
+                min="24"
+                max="128"
+                step="2"
+                value="32"
+                aria-label="カスタム画像の大きさ"
+              />
+              <span id="image-size-value" class="slider-value">32px</span>
+            </div>
             <p class="settings-hint">負荷の5段階ごとに好みの画像を設定できます</p>
             <div id="stage-slots" class="stage-slots"></div>
           </div>

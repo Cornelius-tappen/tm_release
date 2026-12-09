@@ -18,6 +18,7 @@ export interface AppSettings {
   opacity: number;
   visibility: VisibilitySettings;
   presetMode: PresetMode;
+  customImageSize: number;
   customImages: CustomImages;
   customSpeeds: CustomSpeeds;
 }
@@ -25,6 +26,13 @@ export interface AppSettings {
 export const DEFAULT_OPACITY = 78;
 export const MIN_OPACITY = 15;
 export const MAX_OPACITY = 100;
+
+export const DEFAULT_IMAGE_SIZE = 32;
+export const MIN_IMAGE_SIZE = 24;
+export const MAX_IMAGE_SIZE = 128;
+
+export const BASE_WIDGET_WIDTH = 256;
+export const BASE_WIDGET_HEIGHT = 116;
 
 export const MOOD_STAGES: readonly { mood: MoodId; label: string; rangeHint: string }[] = [
   { mood: "chill", label: "1. のんびり", rangeHint: "低負荷" },
@@ -43,6 +51,29 @@ export function clampOpacity(value: unknown): number {
   return Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value)));
 }
 
+export function clampImageSize(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return DEFAULT_IMAGE_SIZE;
+  }
+  return Math.min(MAX_IMAGE_SIZE, Math.max(MIN_IMAGE_SIZE, Math.round(value)));
+}
+
+/** Compute widget window dimensions, expanding when custom image size exceeds base size. */
+export function computeWidgetSize(settings: Pick<AppSettings, "presetMode" | "customImageSize">): {
+  width: number;
+  height: number;
+} {
+  if (settings.presetMode !== "custom") {
+    return { width: BASE_WIDGET_WIDTH, height: BASE_WIDGET_HEIGHT };
+  }
+  const size = clampImageSize(settings.customImageSize);
+  const extra = Math.max(0, size - DEFAULT_IMAGE_SIZE);
+  return {
+    width: BASE_WIDGET_WIDTH + extra,
+    height: BASE_WIDGET_HEIGHT + extra,
+  };
+}
+
 export function createDefaultSettings(): AppSettings {
   return {
     transitionSpeed: "normal",
@@ -54,6 +85,7 @@ export function createDefaultSettings(): AppSettings {
       meter: true,
     },
     presetMode: "kaomoji",
+    customImageSize: DEFAULT_IMAGE_SIZE,
     customImages: {
       chill: [],
       happy: [],
@@ -141,6 +173,7 @@ export function loadSettings(): AppSettings {
         meter: typeof vis.meter === "boolean" ? vis.meter : defaults.visibility.meter,
       },
       presetMode,
+      customImageSize: clampImageSize(parsed.customImageSize),
       customImages: {
         chill: normalizeImageList(imgs.chill),
         happy: normalizeImageList(imgs.happy),
@@ -171,7 +204,7 @@ export function saveSettings(settings: AppSettings): boolean {
 }
 
 /** Resize an uploaded image file to fit within maxSize x maxSize and return a data URL. */
-export function readImageAsDataUrl(file: File, maxSize = 128): Promise<string> {
+export function readImageAsDataUrl(file: File, maxSize = 256): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("画像の読み込みに失敗しました"));

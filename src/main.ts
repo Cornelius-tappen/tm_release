@@ -12,7 +12,9 @@ import {
 } from "./kaomoji";
 import {
   MOOD_STAGES,
+  clampImageSize,
   clampOpacity,
+  computeWidgetSize,
   loadSettings,
   readImageAsDataUrl,
   resolveActiveTarget,
@@ -70,10 +72,11 @@ const visTempEl = document.getElementById("vis-temp") as HTMLInputElement;
 const visMemoryEl = document.getElementById("vis-memory") as HTMLInputElement;
 const visMeterEl = document.getElementById("vis-meter") as HTMLInputElement;
 const customImagesEditorEl = document.getElementById("custom-images-editor") as HTMLElement;
+const imageSizeSliderEl = document.getElementById("image-size-slider") as HTMLInputElement;
+const imageSizeValueEl = document.getElementById("image-size-value") as HTMLElement;
 const stageSlotsEl = document.getElementById("stage-slots") as HTMLElement;
 const presetBtns = document.querySelectorAll<HTMLButtonElement>("[data-preset]");
 
-const WIDGET_SIZE = new LogicalSize(256, 116);
 const SETTINGS_SIZE = new LogicalSize(420, 560);
 
 let tick = 0;
@@ -125,6 +128,22 @@ function applyOpacitySetting(): void {
   const opacity = clampOpacity(settings.opacity);
   const alpha = (opacity / 100).toFixed(2);
   widgetEl.style.setProperty("--bg", `rgba(20, 24, 34, ${alpha})`);
+}
+
+function applyCustomImageSize(): void {
+  const size = clampImageSize(settings.customImageSize);
+  customIllustrationEl.style.width = `${size}px`;
+  customIllustrationEl.style.height = `${size}px`;
+}
+
+async function applyWidgetWindowSize(): Promise<void> {
+  if (!settingsPanelEl.classList.contains("hidden")) return;
+  try {
+    const { width, height } = computeWidgetSize(settings);
+    await getCurrentWindow().setSize(new LogicalSize(width, height));
+  } catch {
+    // Ignore window resize errors in browser preview.
+  }
 }
 
 function applyVisibilitySettings(layout: ReturnType<typeof buildMetricLayout>): void {
@@ -187,6 +206,7 @@ function renderMetrics(metrics: SystemMetrics): void {
 
   applySpeedClass(activeSpeed);
   applyOpacitySetting();
+  applyCustomImageSize();
 
   for (const mood of MOOD_CLASSES) {
     widgetEl.classList.toggle(`mood-${mood}`, mood === state.mood);
@@ -389,6 +409,8 @@ function renderSettingsUI(): void {
 
   opacitySliderEl.value = String(settings.opacity);
   opacityValueEl.textContent = `${settings.opacity}%`;
+  imageSizeSliderEl.value = String(settings.customImageSize);
+  imageSizeValueEl.textContent = `${settings.customImageSize}px`;
 
   visCpuEl.checked = settings.visibility.cpu;
   visTempEl.checked = settings.visibility.temp;
@@ -450,7 +472,8 @@ async function closeSettings(): Promise<void> {
     }
     await win.setResizable(false);
     await win.setSkipTaskbar(true);
-    await win.setSize(WIDGET_SIZE);
+    const { width, height } = computeWidgetSize(settings);
+    await win.setSize(new LogicalSize(width, height));
     if (wasAlwaysOnTopBeforeSettings) {
       await win.setAlwaysOnTop(true);
     }
@@ -486,6 +509,12 @@ async function init(): Promise<void> {
   opacitySliderEl.addEventListener("input", () => {
     updateAndSaveSettings((s) => {
       s.opacity = clampOpacity(Number(opacitySliderEl.value));
+    });
+  });
+
+  imageSizeSliderEl.addEventListener("input", () => {
+    updateAndSaveSettings((s) => {
+      s.customImageSize = clampImageSize(Number(imageSizeSliderEl.value));
     });
   });
 
@@ -547,6 +576,7 @@ async function init(): Promise<void> {
   if (currentTarget !== initial.metricTarget) {
     await invoke("set_metric_target", { target: currentTarget });
   }
+  await applyWidgetWindowSize();
   renderMetrics(initial.metrics);
 }
 
