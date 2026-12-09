@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CPU Kaomoji</title>
+  </head>
+  <body>
+    <main id="widget" class="widget mood-chill" data-tauri-drag-region>
+      <div class="widget-top" data-tauri-drag-region>
+        <button
+          id="mood-badge"
+          class="mood-badge"
+          type="button"
+          title="クリックで顔文字の連動先を切り替え (CPU → TEMP → MEM)"
+        >
+          CPU · のんびり
+        </button>
+        <div class="controls">
+          <button
+            id="settings-btn"
+            class="icon-btn"
+            type="button"
+            title="設定を開く"
+            aria-label="設定を開く"
+          >
+            ⚙
+          </button>
+          <button
+            id="pin-btn"
+            class="icon-btn is-active"
+            type="button"
+            title="常に手前に表示を切り替え"
+            aria-label="常に手前に表示を切り替え"
+          >
+            📌
+          </button>
+          <button
+            id="hide-btn"
+            class="icon-btn"
+            type="button"
+            title="トレイに隠す"
+            aria-label="トレイに隠す"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div class="widget-body" data-tauri-drag-region>
+        <div id="kaomoji" class="kaomoji" data-tauri-drag-region>( ˘ω˘ )</div>
+        <img id="custom-illustration" class="custom-illustration hidden" alt="カスタムイラスト" data-tauri-drag-region />
+        <button
+          id="primary-btn"
+          class="cpu-readout is-target"
+          type="button"
+          title="クリックで次の項目に切り替え"
+        >
+          <span id="primary-label" class="cpu-label">CPU</span>
+          <span id="primary-value" class="cpu-percent">0%</span>
+        </button>
+      </div>
+
+      <div id="meter-track" class="meter-track" data-tauri-drag-region>
+        <div id="meter-fill" class="meter-fill" style="width: 0%" data-tauri-drag-region></div>
+      </div>
+
+      <div class="sub-stats" data-tauri-drag-region>
+        <button id="sub-btn-0" class="stat-pill" type="button" title="CPU温度に連動">
+          <span id="sub-label-0" class="stat-label">TEMP</span>
+          <span id="sub-value-0" class="stat-value">--°C</span>
+        </button>
+        <button id="sub-btn-1" class="stat-pill" type="button" title="メモリ使用率に連動">
+          <span id="sub-label-1" class="stat-label">MEM</span>
+          <span id="sub-value-1" class="stat-value">0%</span>
+        </button>
+      </div>
+    </main>
+
+    <section id="settings-panel" class="settings-panel hidden" aria-label="設定画面">
+      <header class="settings-header" data-tauri-drag-region>
+        <h2 class="settings-title" data-tauri-drag-region>⚙ 設定</h2>
+        <button
+          id="settings-close-btn"
+          class="icon-btn"
+          type="button"
+          title="設定を閉じてウィジェットに戻る"
+          aria-label="設定を閉じる"
+        >
+          ✕
+        </button>
+      </header>
+
+      <div class="settings-content">
+        <div class="settings-section">
+          <div class="settings-section-title">差分移り変わりの速度</div>
+          <div class="segmented-control" role="group" aria-label="差分移り変わりの速度">
+            <button type="button" class="seg-btn" data-speed="fast">はやい</button>
+            <button type="button" class="seg-btn" data-speed="normal">ふつう</button>
+            <button type="button" class="seg-btn" data-speed="slow">ゆっくり</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">表示項目の設定</div>
+          <div class="toggle-grid">
+            <label class="toggle-item">
+              <input type="checkbox" id="vis-cpu" />
+              <span>CPU使用率</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="vis-temp" />
+              <span>CPU温度</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="vis-memory" />
+              <span>メモリ使用率</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="vis-meter" />
+              <span>負荷メーター</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">イラストプリセット</div>
+          <div class="segmented-control" role="group" aria-label="イラストプリセット">
+            <button type="button" class="seg-btn" data-preset="kaomoji">顔文字</button>
+            <button type="button" class="seg-btn" data-preset="custom">カスタム画像 (5段階)</button>
+          </div>
+
+          <div id="custom-images-editor" class="custom-images-editor hidden">
+            <p class="settings-hint">負荷の5段階ごとに好みの画像を設定できます</p>
+            <div id="stage-slots" class="stage-slots"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

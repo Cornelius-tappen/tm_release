@@ -1,0 +1,137 @@
+import type { MoodId } from "./kaomoji";
+
+export type TransitionSpeed = "fast" | "normal" | "slow";
+export type PresetMode = "kaomoji" | "custom";
+
+export interface VisibilitySettings {
+  cpu: boolean;
+  temp: boolean;
+  memory: boolean;
+  meter: boolean;
+}
+
+export type CustomImages = Record<MoodId, string | null>;
+
+export interface AppSettings {
+  transitionSpeed: TransitionSpeed;
+  visibility: VisibilitySettings;
+  presetMode: PresetMode;
+  customImages: CustomImages;
+}
+
+export const MOOD_STAGES: readonly { mood: MoodId; label: string; rangeHint: string }[] = [
+  { mood: "chill", label: "1. のんびり", rangeHint: "低負荷" },
+  { mood: "happy", label: "2. ごきげん", rangeHint: "やや低" },
+  { mood: "busy", label: "3. がんばり中", rangeHint: "中負荷" },
+  { mood: "heavy", label: "4. あわわ…", rangeHint: "高負荷" },
+  { mood: "critical", label: "5. あついよ〜！", rangeHint: "最大負荷" },
+];
+
+const SETTINGS_STORAGE_KEY = "cpu-kaomoji:settings:v1";
+
+export function createDefaultSettings(): AppSettings {
+  return {
+    transitionSpeed: "normal",
+    visibility: {
+      cpu: true,
+      temp: true,
+      memory: true,
+      meter: true,
+    },
+    presetMode: "kaomoji",
+    customImages: {
+      chill: null,
+      happy: null,
+      busy: null,
+      heavy: null,
+      critical: null,
+    },
+  };
+}
+
+export function loadSettings(): AppSettings {
+  const defaults = createDefaultSettings();
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+
+    const speed =
+      parsed.transitionSpeed === "fast" ||
+      parsed.transitionSpeed === "normal" ||
+      parsed.transitionSpeed === "slow"
+        ? parsed.transitionSpeed
+        : defaults.transitionSpeed;
+
+    const presetMode =
+      parsed.presetMode === "kaomoji" || parsed.presetMode === "custom"
+        ? parsed.presetMode
+        : defaults.presetMode;
+
+    const vis = parsed.visibility ?? ({} as Partial<VisibilitySettings>);
+    const imgs = parsed.customImages ?? ({} as Partial<CustomImages>);
+
+    return {
+      transitionSpeed: speed,
+      visibility: {
+        cpu: typeof vis.cpu === "boolean" ? vis.cpu : defaults.visibility.cpu,
+        temp: typeof vis.temp === "boolean" ? vis.temp : defaults.visibility.temp,
+        memory: typeof vis.memory === "boolean" ? vis.memory : defaults.visibility.memory,
+        meter: typeof vis.meter === "boolean" ? vis.meter : defaults.visibility.meter,
+      },
+      presetMode,
+      customImages: {
+        chill: typeof imgs.chill === "string" ? imgs.chill : null,
+        happy: typeof imgs.happy === "string" ? imgs.happy : null,
+        busy: typeof imgs.busy === "string" ? imgs.busy : null,
+        heavy: typeof imgs.heavy === "string" ? imgs.heavy : null,
+        critical: typeof imgs.critical === "string" ? imgs.critical : null,
+      },
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveSettings(settings: AppSettings): boolean {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Resize an uploaded image file to fit within maxSize x maxSize and return a data URL. */
+export function readImageAsDataUrl(file: File, maxSize = 128): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("画像の読み込みに失敗しました"));
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== "string") {
+        reject(new Error("画像データの形式が不正です"));
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error("画像のデコードに失敗しました"));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(result);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/png"));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
