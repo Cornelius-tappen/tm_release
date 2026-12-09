@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDefaultSettings, loadSettings, saveSettings } from "./settings";
+import {
+  createDefaultSettings,
+  loadSettings,
+  resolveCustomImageFrame,
+  saveSettings,
+} from "./settings";
 
 describe("settings storage", () => {
   beforeEach(() => {
@@ -24,21 +29,50 @@ describe("settings storage", () => {
     expect(settings).toEqual(createDefaultSettings());
   });
 
-  it("persists and restores speed, visibility, presetMode, and 5-stage customImages", () => {
+  it("persists and restores speed, visibility, presetMode, and multi-frame customImages", () => {
     const settings = createDefaultSettings();
     settings.transitionSpeed = "fast";
     settings.visibility.temp = false;
     settings.presetMode = "custom";
-    settings.customImages.chill = "data:image/png;base64,AAA";
-    settings.customImages.critical = "data:image/png;base64,BBB";
+    settings.customImages.chill = ["data:image/png;base64,AAA", "data:image/png;base64,AAB"];
+    settings.customImages.critical = ["data:image/png;base64,BBB"];
 
     expect(saveSettings(settings)).toBe(true);
     const loaded = loadSettings();
     expect(loaded).toEqual(settings);
   });
 
+  it("migrates legacy single-string customImages into arrays", () => {
+    localStorage.setItem(
+      "cpu-kaomoji:settings:v1",
+      JSON.stringify({
+        customImages: {
+          chill: "data:image/png;base64,LEGACY",
+          happy: null,
+        },
+      }),
+    );
+    const loaded = loadSettings();
+    expect(loaded.customImages.chill).toEqual(["data:image/png;base64,LEGACY"]);
+    expect(loaded.customImages.happy).toEqual([]);
+  });
+
   it("falls back to defaults when stored JSON is corrupted", () => {
     localStorage.setItem("cpu-kaomoji:settings:v1", "{invalid-json");
     expect(loadSettings()).toEqual(createDefaultSettings());
+  });
+});
+
+describe("resolveCustomImageFrame", () => {
+  it("returns null for empty array", () => {
+    expect(resolveCustomImageFrame([], 0)).toBeNull();
+  });
+
+  it("cycles through multiple image frames by tick", () => {
+    const frames = ["img1", "img2", "img3"];
+    expect(resolveCustomImageFrame(frames, 0)).toBe("img1");
+    expect(resolveCustomImageFrame(frames, 1)).toBe("img2");
+    expect(resolveCustomImageFrame(frames, 2)).toBe("img3");
+    expect(resolveCustomImageFrame(frames, 3)).toBe("img1");
   });
 });

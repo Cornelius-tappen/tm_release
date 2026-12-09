@@ -10,7 +10,7 @@ export interface VisibilitySettings {
   meter: boolean;
 }
 
-export type CustomImages = Record<MoodId, string | null>;
+export type CustomImages = Record<MoodId, string[]>;
 
 export interface AppSettings {
   transitionSpeed: TransitionSpeed;
@@ -40,13 +40,30 @@ export function createDefaultSettings(): AppSettings {
     },
     presetMode: "kaomoji",
     customImages: {
-      chill: null,
-      happy: null,
-      busy: null,
-      heavy: null,
-      critical: null,
+      chill: [],
+      happy: [],
+      busy: [],
+      heavy: [],
+      critical: [],
     },
   };
+}
+
+function normalizeImageList(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((item): item is string => typeof item === "string" && item.length > 0);
+  }
+  if (typeof raw === "string" && raw.length > 0) {
+    return [raw];
+  }
+  return [];
+}
+
+/** Pick the active image frame for the current tick, or null when no custom images are set. */
+export function resolveCustomImageFrame(images: readonly string[], tick: number): string | null {
+  if (images.length === 0) return null;
+  const index = Math.abs(Math.floor(tick)) % images.length;
+  return images[index] ?? null;
 }
 
 export function loadSettings(): AppSettings {
@@ -69,7 +86,7 @@ export function loadSettings(): AppSettings {
         : defaults.presetMode;
 
     const vis = parsed.visibility ?? ({} as Partial<VisibilitySettings>);
-    const imgs = parsed.customImages ?? ({} as Partial<CustomImages>);
+    const imgs = (parsed.customImages ?? {}) as Record<string, unknown>;
 
     return {
       transitionSpeed: speed,
@@ -81,11 +98,11 @@ export function loadSettings(): AppSettings {
       },
       presetMode,
       customImages: {
-        chill: typeof imgs.chill === "string" ? imgs.chill : null,
-        happy: typeof imgs.happy === "string" ? imgs.happy : null,
-        busy: typeof imgs.busy === "string" ? imgs.busy : null,
-        heavy: typeof imgs.heavy === "string" ? imgs.heavy : null,
-        critical: typeof imgs.critical === "string" ? imgs.critical : null,
+        chill: normalizeImageList(imgs.chill),
+        happy: normalizeImageList(imgs.happy),
+        busy: normalizeImageList(imgs.busy),
+        heavy: normalizeImageList(imgs.heavy),
+        critical: normalizeImageList(imgs.critical),
       },
     };
   } catch {

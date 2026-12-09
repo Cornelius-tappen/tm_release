@@ -14,6 +14,7 @@ import {
   MOOD_STAGES,
   loadSettings,
   readImageAsDataUrl,
+  resolveCustomImageFrame,
   saveSettings,
   type AppSettings,
   type PresetMode,
@@ -126,7 +127,8 @@ function applyVisibilitySettings(layout: ReturnType<typeof buildMetricLayout>): 
 function renderMetrics(metrics: SystemMetrics): void {
   latestMetrics = metrics;
   tick++;
-  const state = resolveKaomojiForMetrics(metrics, currentTarget, effectiveTick());
+  const currentTick = effectiveTick();
+  const state = resolveKaomojiForMetrics(metrics, currentTarget, currentTick);
   const layout = buildMetricLayout(metrics, currentTarget);
 
   applySpeedClass();
@@ -138,7 +140,9 @@ function renderMetrics(metrics: SystemMetrics): void {
   moodBadgeEl.textContent = `${state.targetLabel} · ${state.label}`;
 
   const customSrc =
-    settings.presetMode === "custom" ? settings.customImages[state.mood] : null;
+    settings.presetMode === "custom"
+      ? resolveCustomImageFrame(settings.customImages[state.mood], currentTick)
+      : null;
   if (customSrc) {
     kaomojiEl.classList.add("hidden");
     customIllustrationEl.classList.remove("hidden");
@@ -198,35 +202,22 @@ function updateAndSaveSettings(updater: (draft: AppSettings) => void): void {
 function renderStageSlots(): void {
   stageSlotsEl.innerHTML = "";
   for (const stage of MOOD_STAGES) {
+    const images = settings.customImages[stage.mood];
     const slot = document.createElement("div");
-    slot.className = "stage-slot";
+    slot.className = "stage-slot-multi";
 
-    const info = document.createElement("div");
-    info.className = "stage-info";
-
-    const preview = document.createElement("div");
-    preview.className = "stage-preview";
-    const imgSrc = settings.customImages[stage.mood];
-    if (imgSrc) {
-      const img = document.createElement("img");
-      img.src = imgSrc;
-      img.alt = stage.label;
-      preview.appendChild(img);
-    } else {
-      preview.textContent = "未設定";
-    }
+    const header = document.createElement("div");
+    header.className = "stage-slot-header";
 
     const text = document.createElement("div");
     text.className = "stage-text";
     const name = document.createElement("span");
     name.className = "stage-name";
-    name.textContent = stage.label;
+    name.textContent = `${stage.label} (${images.length}枚)`;
     const hint = document.createElement("span");
     hint.className = "stage-hint";
-    hint.textContent = stage.rangeHint;
+    hint.textContent = `${stage.rangeHint} · 複数選択で差分ループ`;
     text.append(name, hint);
-
-    info.append(preview, text);
 
     const actions = document.createElement("div");
     actions.className = "stage-actions";
@@ -234,14 +225,15 @@ function renderStageSlots(): void {
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = "image/*";
+    fileInput.multiple = true;
     fileInput.className = "hidden";
     fileInput.addEventListener("change", async () => {
-      const file = fileInput.files?.[0];
-      if (!file) return;
+      const files = Array.from(fileInput.files ?? []);
+      if (files.length === 0) return;
       try {
-        const dataUrl = await readImageAsDataUrl(file);
+        const dataUrls = await Promise.all(files.map((file) => readImageAsDataUrl(file)));
         updateAndSaveSettings((s) => {
-          s.customImages[stage.mood] = dataUrl;
+          s.customImages[stage.mood] = [...s.customImages[stage.mood], ...dataUrls];
         });
       } catch {
         // Ignore invalid image files.
@@ -250,28 +242,58 @@ function renderStageSlots(): void {
       }
     });
 
-    const chooseBtn = document.createElement("button");
-    chooseBtn.type = "button";
-    chooseBtn.className = "mini-btn";
-    chooseBtn.textContent = imgSrc ? "変更" : "選択";
-    chooseBtn.addEventListener("click", () => fileInput.click());
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "mini-btn";
+    addBtn.textContent = "＋追加";
+    addBtn.addEventListener("click", () => fileInput.click());
 
-    actions.append(fileInput, chooseBtn);
+    actions.append(fileInput, addBtn);
 
-    if (imgSrc) {
+    if (images.length > 0) {
       const clearBtn = document.createElement("button");
       clearBtn.type = "button";
       clearBtn.className = "mini-btn danger";
-      clearBtn.textContent = "削除";
+      clearBtn.textContent = "全削除";
       clearBtn.addEventListener("click", () => {
         updateAndSaveSettings((s) => {
-          s.customImages[stage.mood] = null;
+          s.customImages[stage.mood] = [];
         });
       });
       actions.appendChild(clearBtn);
     }
 
-    slot.append(info, actions);
+    header.append(text, actions);
+    slot.appendChild(header);
+
+    if (images.length > 0) {
+      const thumbs = document.createElement("div");
+      thumbs.className = "stage-thumbs";
+      images.forEach((imgSrc, index) => {
+        const item = document.createElement("div");
+        item.className = "stage-thumb-item";
+
+        const img = document.createElement("img");
+        img.src = imgSrc;
+        img.alt = `${stage.label} 差分${index + 1}`;
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "stage-thumb-remove";
+        removeBtn.textContent = "×";
+        removeBtn.title = "この画像を削除";
+        removeBtn.addEventListener("click", () => {
+          updateAndSaveSettings((s) => {
+            s.customImages[stage.mood] = s.customImages[stage.mood].filter((_, i) => i !== index);
+          });
+        });
+
+        item.append(img, removeBtn);
+        thumbs.appendChild(item);
+      });
+      slot.appendChild(thumbs);
+    }
+
     stageSlotsEl.appendChild(slot);
   }
 }
