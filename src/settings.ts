@@ -1,4 +1,4 @@
-import type { MoodId } from "./kaomoji";
+import type { MetricTarget, MoodId } from "./kaomoji";
 
 export type TransitionSpeed = "fast" | "normal" | "slow";
 export type PresetMode = "kaomoji" | "custom";
@@ -11,6 +11,7 @@ export interface VisibilitySettings {
 }
 
 export type CustomImages = Record<MoodId, string[]>;
+export type CustomSpeeds = Record<MoodId, TransitionSpeed>;
 
 export interface AppSettings {
   transitionSpeed: TransitionSpeed;
@@ -18,6 +19,7 @@ export interface AppSettings {
   visibility: VisibilitySettings;
   presetMode: PresetMode;
   customImages: CustomImages;
+  customSpeeds: CustomSpeeds;
 }
 
 export const DEFAULT_OPACITY = 78;
@@ -59,7 +61,39 @@ export function createDefaultSettings(): AppSettings {
       heavy: [],
       critical: [],
     },
+    customSpeeds: {
+      chill: "normal",
+      happy: "normal",
+      busy: "normal",
+      heavy: "normal",
+      critical: "normal",
+    },
   };
+}
+
+function isTransitionSpeed(value: unknown): value is TransitionSpeed {
+  return value === "fast" || value === "normal" || value === "slow";
+}
+
+function normalizeSpeed(value: unknown, fallback: TransitionSpeed): TransitionSpeed {
+  return isTransitionSpeed(value) ? value : fallback;
+}
+
+/** Resolve which metric target drives the kaomoji/illustration based on visible items. */
+export function resolveActiveTarget(
+  preferredTarget: MetricTarget,
+  visibility: VisibilitySettings,
+): MetricTarget {
+  if (visibility[preferredTarget]) {
+    return preferredTarget;
+  }
+  const candidates: readonly MetricTarget[] = ["cpu", "temp", "memory"];
+  for (const candidate of candidates) {
+    if (visibility[candidate]) {
+      return candidate;
+    }
+  }
+  return preferredTarget;
 }
 
 function normalizeImageList(raw: unknown): string[] {
@@ -86,12 +120,7 @@ export function loadSettings(): AppSettings {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
 
-    const speed =
-      parsed.transitionSpeed === "fast" ||
-      parsed.transitionSpeed === "normal" ||
-      parsed.transitionSpeed === "slow"
-        ? parsed.transitionSpeed
-        : defaults.transitionSpeed;
+    const speed = normalizeSpeed(parsed.transitionSpeed, defaults.transitionSpeed);
 
     const presetMode =
       parsed.presetMode === "kaomoji" || parsed.presetMode === "custom"
@@ -100,6 +129,7 @@ export function loadSettings(): AppSettings {
 
     const vis = parsed.visibility ?? ({} as Partial<VisibilitySettings>);
     const imgs = (parsed.customImages ?? {}) as Record<string, unknown>;
+    const speeds = (parsed.customSpeeds ?? {}) as Record<string, unknown>;
 
     return {
       transitionSpeed: speed,
@@ -117,6 +147,13 @@ export function loadSettings(): AppSettings {
         busy: normalizeImageList(imgs.busy),
         heavy: normalizeImageList(imgs.heavy),
         critical: normalizeImageList(imgs.critical),
+      },
+      customSpeeds: {
+        chill: normalizeSpeed(speeds.chill, speed),
+        happy: normalizeSpeed(speeds.happy, speed),
+        busy: normalizeSpeed(speeds.busy, speed),
+        heavy: normalizeSpeed(speeds.heavy, speed),
+        critical: normalizeSpeed(speeds.critical, speed),
       },
     };
   } catch {

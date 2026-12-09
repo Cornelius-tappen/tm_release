@@ -716,3 +716,30 @@ body {
   width: 42px;
   height: 42px;
 }
+
+.stage-speed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stage-speed-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.stage-speed-control {
+  display: flex;
+  gap: 3px;
+  background: rgba(15, 23, 42, 0.06);
+  padding: 2px;
+  border-radius: 6px;
+}
+
+.stage-speed-control .seg-btn {
+  font-size: 10px;
+  padding: 3px 7px;
+}

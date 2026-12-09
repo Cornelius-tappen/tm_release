@@ -15,6 +15,7 @@ import {
   clampOpacity,
   loadSettings,
   readImageAsDataUrl,
+  resolveActiveTarget,
   resolveCustomImageFrame,
   saveSettings,
   type AppSettings,
@@ -69,6 +70,7 @@ const visTempEl = document.getElementById("vis-temp") as HTMLInputElement;
 const visMemoryEl = document.getElementById("vis-memory") as HTMLInputElement;
 const visMeterEl = document.getElementById("vis-meter") as HTMLInputElement;
 const customImagesEditorEl = document.getElementById("custom-images-editor") as HTMLElement;
+const globalSpeedSectionEl = document.getElementById("global-speed-section") as HTMLElement;
 const stageSlotsEl = document.getElementById("stage-slots") as HTMLElement;
 const speedBtns = document.querySelectorAll<HTMLButtonElement>("[data-speed]");
 const presetBtns = document.querySelectorAll<HTMLButtonElement>("[data-preset]");
@@ -110,15 +112,15 @@ function saveTarget(target: MetricTarget): void {
   }
 }
 
-function effectiveTick(): number {
-  if (settings.transitionSpeed === "fast") return tick * 4;
-  if (settings.transitionSpeed === "slow") return Math.floor(tick / 2);
+function effectiveTickForSpeed(speed: TransitionSpeed): number {
+  if (speed === "fast") return tick * 4;
+  if (speed === "slow") return Math.floor(tick / 2);
   return tick;
 }
 
-function applySpeedClass(): void {
+function applySpeedClass(speed: TransitionSpeed): void {
   widgetEl.classList.remove("speed-fast", "speed-normal", "speed-slow");
-  widgetEl.classList.add(`speed-${settings.transitionSpeed}`);
+  widgetEl.classList.add(`speed-${speed}`);
 }
 
 function applyOpacitySetting(): void {
@@ -175,11 +177,17 @@ function applyVisibilitySettings(layout: ReturnType<typeof buildMetricLayout>): 
 function renderMetrics(metrics: SystemMetrics): void {
   latestMetrics = metrics;
   tick++;
-  const currentTick = effectiveTick();
-  const state = resolveKaomojiForMetrics(metrics, currentTarget, currentTick);
-  const layout = buildMetricLayout(metrics, currentTarget);
+  const activeTarget = resolveActiveTarget(currentTarget, settings.visibility);
+  const baseState = resolveKaomojiForMetrics(metrics, activeTarget, 0);
+  const activeSpeed =
+    settings.presetMode === "custom"
+      ? settings.customSpeeds[baseState.mood]
+      : settings.transitionSpeed;
+  const currentTick = effectiveTickForSpeed(activeSpeed);
+  const state = resolveKaomojiForMetrics(metrics, activeTarget, currentTick);
+  const layout = buildMetricLayout(metrics, activeTarget);
 
-  applySpeedClass();
+  applySpeedClass(activeSpeed);
   applyOpacitySetting();
 
   for (const mood of MOOD_CLASSES) {
@@ -315,6 +323,35 @@ function renderStageSlots(): void {
     header.append(text, actions);
     slot.appendChild(header);
 
+    const speedRow = document.createElement("div");
+    speedRow.className = "stage-speed-row";
+    const speedLabel = document.createElement("span");
+    speedLabel.className = "stage-speed-label";
+    speedLabel.textContent = "切り替わり速度";
+
+    const speedControl = document.createElement("div");
+    speedControl.className = "stage-speed-control";
+    const speedOptions: readonly { value: TransitionSpeed; label: string }[] = [
+      { value: "fast", label: "はやい" },
+      { value: "normal", label: "ふつう" },
+      { value: "slow", label: "ゆっくり" },
+    ];
+    for (const opt of speedOptions) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn";
+      btn.textContent = opt.label;
+      btn.classList.toggle("is-active", settings.customSpeeds[stage.mood] === opt.value);
+      btn.addEventListener("click", () => {
+        updateAndSaveSettings((s) => {
+          s.customSpeeds[stage.mood] = opt.value;
+        });
+      });
+      speedControl.appendChild(btn);
+    }
+    speedRow.append(speedLabel, speedControl);
+    slot.appendChild(speedRow);
+
     if (images.length > 0) {
       const thumbs = document.createElement("div");
       thumbs.className = "stage-thumbs";
@@ -363,6 +400,7 @@ function renderSettingsUI(): void {
   visMemoryEl.checked = settings.visibility.memory;
   visMeterEl.checked = settings.visibility.meter;
 
+  globalSpeedSectionEl.classList.toggle("hidden", settings.presetMode === "custom");
   customImagesEditorEl.classList.toggle("hidden", settings.presetMode !== "custom");
   if (settings.presetMode === "custom") {
     renderStageSlots();

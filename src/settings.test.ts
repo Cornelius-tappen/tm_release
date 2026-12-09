@@ -3,6 +3,7 @@ import {
   clampOpacity,
   createDefaultSettings,
   loadSettings,
+  resolveActiveTarget,
   resolveCustomImageFrame,
   saveSettings,
 } from "./settings";
@@ -38,6 +39,8 @@ describe("settings storage", () => {
     settings.presetMode = "custom";
     settings.customImages.chill = ["data:image/png;base64,AAA", "data:image/png;base64,AAB"];
     settings.customImages.critical = ["data:image/png;base64,BBB"];
+    settings.customSpeeds.chill = "slow";
+    settings.customSpeeds.critical = "fast";
 
     expect(saveSettings(settings)).toBe(true);
     const loaded = loadSettings();
@@ -86,5 +89,22 @@ describe("clampOpacity", () => {
     expect(clampOpacity(62.6)).toBe(63);
     expect(clampOpacity(undefined)).toBe(78);
     expect(clampOpacity(Number.NaN)).toBe(78);
+  });
+});
+
+describe("resolveActiveTarget", () => {
+  it("keeps preferred target when it is visible", () => {
+    expect(
+      resolveActiveTarget("temp", { cpu: true, temp: true, memory: true, meter: true }),
+    ).toBe("temp");
+  });
+
+  it("switches to the visible prominent metric when preferred target is hidden", () => {
+    expect(
+      resolveActiveTarget("cpu", { cpu: false, temp: true, memory: false, meter: true }),
+    ).toBe("temp");
+    expect(
+      resolveActiveTarget("cpu", { cpu: false, temp: false, memory: true, meter: true }),
+    ).toBe("memory");
   });
 });
