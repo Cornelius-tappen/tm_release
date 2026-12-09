@@ -14,10 +14,15 @@ export type CustomImages = Record<MoodId, string[]>;
 
 export interface AppSettings {
   transitionSpeed: TransitionSpeed;
+  opacity: number;
   visibility: VisibilitySettings;
   presetMode: PresetMode;
   customImages: CustomImages;
 }
+
+export const DEFAULT_OPACITY = 78;
+export const MIN_OPACITY = 15;
+export const MAX_OPACITY = 100;
 
 export const MOOD_STAGES: readonly { mood: MoodId; label: string; rangeHint: string }[] = [
   { mood: "chill", label: "1. のんびり", rangeHint: "低負荷" },
@@ -29,9 +34,17 @@ export const MOOD_STAGES: readonly { mood: MoodId; label: string; rangeHint: str
 
 const SETTINGS_STORAGE_KEY = "cpu-kaomoji:settings:v1";
 
+export function clampOpacity(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return DEFAULT_OPACITY;
+  }
+  return Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value)));
+}
+
 export function createDefaultSettings(): AppSettings {
   return {
     transitionSpeed: "normal",
+    opacity: DEFAULT_OPACITY,
     visibility: {
       cpu: true,
       temp: true,
@@ -90,6 +103,7 @@ export function loadSettings(): AppSettings {
 
     return {
       transitionSpeed: speed,
+      opacity: clampOpacity(parsed.opacity),
       visibility: {
         cpu: typeof vis.cpu === "boolean" ? vis.cpu : defaults.visibility.cpu,
         temp: typeof vis.temp === "boolean" ? vis.temp : defaults.visibility.temp,

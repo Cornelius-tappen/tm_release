@@ -12,6 +12,7 @@ import {
 } from "./kaomoji";
 import {
   MOOD_STAGES,
+  clampOpacity,
   loadSettings,
   readImageAsDataUrl,
   resolveCustomImageFrame,
@@ -60,6 +61,8 @@ const settingsPanelEl = document.getElementById("settings-panel") as HTMLElement
 const settingsBackBtn = document.getElementById("settings-back-btn") as HTMLButtonElement;
 const settingsMaximizeBtn = document.getElementById("settings-maximize-btn") as HTMLButtonElement;
 const settingsCloseBtn = document.getElementById("settings-close-btn") as HTMLButtonElement;
+const opacitySliderEl = document.getElementById("opacity-slider") as HTMLInputElement;
+const opacityValueEl = document.getElementById("opacity-value") as HTMLElement;
 const visCpuEl = document.getElementById("vis-cpu") as HTMLInputElement;
 const visTempEl = document.getElementById("vis-temp") as HTMLInputElement;
 const visMemoryEl = document.getElementById("vis-memory") as HTMLInputElement;
@@ -116,6 +119,12 @@ function applySpeedClass(): void {
   widgetEl.classList.add(`speed-${settings.transitionSpeed}`);
 }
 
+function applyOpacitySetting(): void {
+  const opacity = clampOpacity(settings.opacity);
+  const alpha = (opacity / 100).toFixed(2);
+  widgetEl.style.setProperty("--bg", `rgba(20, 24, 34, ${alpha})`);
+}
+
 function applyVisibilitySettings(layout: ReturnType<typeof buildMetricLayout>): void {
   const { visibility } = settings;
   primaryBtn.classList.toggle("hidden", !visibility[layout.primary.target]);
@@ -132,6 +141,7 @@ function renderMetrics(metrics: SystemMetrics): void {
   const layout = buildMetricLayout(metrics, currentTarget);
 
   applySpeedClass();
+  applyOpacitySetting();
 
   for (const mood of MOOD_CLASSES) {
     widgetEl.classList.toggle(`mood-${mood}`, mood === state.mood);
@@ -306,6 +316,9 @@ function renderSettingsUI(): void {
     btn.classList.toggle("is-active", btn.dataset.preset === settings.presetMode);
   }
 
+  opacitySliderEl.value = String(settings.opacity);
+  opacityValueEl.textContent = `${settings.opacity}%`;
+
   visCpuEl.checked = settings.visibility.cpu;
   visTempEl.checked = settings.visibility.temp;
   visMemoryEl.checked = settings.visibility.memory;
@@ -400,6 +413,12 @@ async function init(): Promise<void> {
       }
     });
   }
+
+  opacitySliderEl.addEventListener("input", () => {
+    updateAndSaveSettings((s) => {
+      s.opacity = clampOpacity(Number(opacitySliderEl.value));
+    });
+  });
 
   visCpuEl.addEventListener("change", () => {
     updateAndSaveSettings((s) => {

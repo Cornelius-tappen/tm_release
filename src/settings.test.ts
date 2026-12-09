@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  clampOpacity,
   createDefaultSettings,
   loadSettings,
   resolveCustomImageFrame,
@@ -32,6 +33,7 @@ describe("settings storage", () => {
   it("persists and restores speed, visibility, presetMode, and multi-frame customImages", () => {
     const settings = createDefaultSettings();
     settings.transitionSpeed = "fast";
+    settings.opacity = 45;
     settings.visibility.temp = false;
     settings.presetMode = "custom";
     settings.customImages.chill = ["data:image/png;base64,AAA", "data:image/png;base64,AAB"];
@@ -74,5 +76,15 @@ describe("resolveCustomImageFrame", () => {
     expect(resolveCustomImageFrame(frames, 1)).toBe("img2");
     expect(resolveCustomImageFrame(frames, 2)).toBe("img3");
     expect(resolveCustomImageFrame(frames, 3)).toBe("img1");
+  });
+});
+
+describe("clampOpacity", () => {
+  it("clamps values into [15, 100] and falls back to 78 for invalid inputs", () => {
+    expect(clampOpacity(5)).toBe(15);
+    expect(clampOpacity(150)).toBe(100);
+    expect(clampOpacity(62.6)).toBe(63);
+    expect(clampOpacity(undefined)).toBe(78);
+    expect(clampOpacity(Number.NaN)).toBe(78);
   });
 });
